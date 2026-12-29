@@ -3,6 +3,7 @@ import express from "express";
 import cors from "cors";
 import mongoose from "mongoose";
 import rateLimit from "express-rate-limit";
+import NodeCache from "node-cache";
 import dns from "node:dns";
 import jwt from "jsonwebtoken";
 import http from "node:http";
@@ -18,6 +19,9 @@ dns.setServers(["8.8.8.8", "1.1.1.1"]);
 const app = express();
 const httpServer = http.createServer(app);
 
+// Required on Render so rate-limit reads real player IPs
+app.set("trust proxy", 1);
+
 const PORT = process.env.PORT || 5000;
 
 if (!process.env.MONGODB_URI || !process.env.JWT_SECRET) {
@@ -25,12 +29,15 @@ if (!process.env.MONGODB_URI || !process.env.JWT_SECRET) {
   process.exit(1);
 }
 
-// Allowed frontend URLs
-const allowedOrigins = (
-  process.env.CLIENT_URL || "http://localhost:5173"
-)
+// Allowed frontend URLs (Vercel + Capacitor Android origins)
+const envOrigins = (process.env.CLIENT_URL || "http://localhost:5173")
   .split(",")
-  .map((url) => url.trim());
+  .map((url) => url.trim())
+  .filter(Boolean);
+
+const allowedOrigins = Array.from(
+  new Set([...envOrigins, "https://localhost", "http://localhost"])
+);
 
 // Express configuration
 app.use(
@@ -42,20 +49,71 @@ app.use(
 
 app.use(express.json({ limit: "1mb" }));
 
-// Authentication routes
-app.use(
-  "/api/auth",
-  rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: 60,
-    standardHeaders: true,
-    legacyHeaders: false,
-  }),
-  authRoutes
-);
+// Lightweight NoSQL injection sanitizer (blocks keys starting with $ or containing .)
+function sanitizeObject(obj) {
+  if (!obj || typeof obj !== "object") return;
+  for (const key of Object.keys(obj)) {
+    if (key.startsWith("$") || key.includes(".")) {
+      delete obj[key];
+    } else if (typeof obj[key] === "object") {
+      sanitizeObject(obj[key]);
+    }
+  }
+}
 
-// Player routes
-app.use("/api/player", playerRoutes);
+app.use((req, _res, next) => {
+  sanitizeObject(req.body);
+  sanitizeObject(req.params);
+  next();
+});
+
+// 30-second in-memory cache for leaderboard GET requests
+const apiCache = new NodeCache({ stdTTL: 30 });
+
+function cacheLeaderboard(req, res, next) {
+  if (req.method !== "GET" || !req.path.toLowerCase().includes("leaderboard")) {
+    return next();
+  }
+
+  const cacheKey = req.originalUrl;
+  const cached = apiCache.get(cacheKey);
+  if (cached) {
+    return res.json(cached);
+  }
+
+  const originalJson = res.json.bind(res);
+  res.json = (body) => {
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      apiCache.set(cacheKey, body);
+    }
+    return originalJson(body);
+  };
+
+  next();
+}
+
+// Rate limiters
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 25,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Too many login attempts. Please try again in 15 minutes." },
+});
+
+const playerLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Too many requests. Please slow down." },
+});
+
+// Authentication routes
+app.use("/api/auth", authLimiter, authRoutes);
+
+// Player routes (rate-limited + cached leaderboard)
+app.use("/api/player", playerLimiter, cacheLeaderboard, playerRoutes);
 
 // Health check
 app.get("/api/health", (_req, res) => {
