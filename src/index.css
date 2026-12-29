@@ -8,7 +8,7 @@
   text-rendering: optimizeLegibility;
 }
 
-* {
+*{
   box-sizing: border-box;
 }
 
@@ -1619,4 +1619,15 @@ a {
   .lb-row span:nth-child(4) {
     display: none;
   }
+}
+@keyframes taphubShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.skeleton-box {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.06) 25%, rgba(0, 240, 255, 0.14) 50%, rgba(255, 255, 255, 0.06) 75%);
+  background-size: 200% 100%;
+  animation: taphubShimmer 1.4s infinite linear;
+  border-radius: 10px;
 }

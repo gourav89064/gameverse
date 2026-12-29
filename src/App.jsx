@@ -19,6 +19,8 @@ import {
 } from "./sound.js";
 import "./App.css";
 
+const API_BASE = (import.meta.env.VITE_API_URL || "http://localhost:5000").replace(/\/$/, "");
+
 const GAME_LIST = [
   { name: "Tic Tac Toe", category: "Strategy", icon: "⭕", mode: "Pick X/O · 8 AI Levels", color: "purple" },
   { name: "Chess Battle", category: "Strategy", icon: "♟️", mode: "B&W / Blue-Red · 8 Levels", color: "blue" },
@@ -27,6 +29,126 @@ const GAME_LIST = [
   { name: "Word Battle", category: "Puzzle", icon: "🔤", mode: "Solo / 2P · 8 Word Levels", color: "green" },
   { name: "Ludo", category: "Casual", icon: "🎲", mode: "Classic 15×15 · 8 AI Levels", color: "cyan" },
 ];
+
+// ================= UX HELPERS (COLD-START, SKELETON, EMPTY STATE) =================
+
+function ServerWakeBanner() {
+  const [status, setStatus] = useState("idle"); // idle | waking | failed
+
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+
+    const slowTimer = window.setTimeout(() => {
+      if (active) setStatus("waking");
+    }, 2500);
+
+    const timeoutTimer = window.setTimeout(() => controller.abort(), 55000);
+
+    fetch(`${API_BASE}/api/health`, { signal: controller.signal })
+      .then((res) => {
+        if (!res.ok) throw new Error("Server error");
+        if (active) setStatus("idle");
+      })
+      .catch(() => {
+        if (active) setStatus("failed");
+      })
+      .finally(() => {
+        window.clearTimeout(slowTimer);
+        window.clearTimeout(timeoutTimer);
+      });
+
+    return () => {
+      active = false;
+      window.clearTimeout(slowTimer);
+      window.clearTimeout(timeoutTimer);
+      controller.abort();
+    };
+  }, []);
+
+  if (status === "idle") return null;
+
+  return (
+    <div
+      role="status"
+      style={{
+        position: "fixed",
+        top: "12px",
+        left: "50%",
+        transform: "translateX(-50%)",
+        zIndex: 9999,
+        padding: "8px 16px",
+        borderRadius: "999px",
+        fontSize: "13px",
+        fontWeight: 600,
+        color: "#e2f8ff",
+        background: status === "failed" ? "rgba(220, 38, 38, 0.92)" : "rgba(15, 23, 42, 0.94)",
+        border: "1px solid rgba(56, 189, 248, 0.45)",
+        boxShadow: "0 0 18px rgba(56, 189, 248, 0.25)",
+        backdropFilter: "blur(8px)",
+        maxWidth: "90vw",
+        textAlign: "center",
+      }}
+    >
+      {status === "waking"
+        ? "⚡ Waking up game server... first load can take 30–40s"
+        : "Server took too long to respond. Refresh in a few seconds."}
+    </div>
+  );
+}
+
+function LeaderboardSkeleton() {
+  return (
+    <div aria-label="Loading leaderboard">
+      <div className="podium-grid">
+        {[1, 2, 3].map((n) => (
+          <div key={n} className="podium-card" style={{ opacity: 0.75 }}>
+            <div className="gv-skeleton" style={{ width: "36px", height: "36px", borderRadius: "50%", margin: "0 auto 10px" }} />
+            <div className="gv-skeleton" style={{ width: "65%", height: "16px", margin: "0 auto 8px" }} />
+            <div className="gv-skeleton" style={{ width: "45%", height: "12px", margin: "0 auto 10px" }} />
+            <div className="gv-skeleton" style={{ width: "55%", height: "18px", margin: "0 auto" }} />
+          </div>
+        ))}
+      </div>
+      <div className="lb-table" style={{ marginTop: "16px" }}>
+        {[1, 2, 3].map((n) => (
+          <div key={n} className="lb-row" style={{ opacity: 0.7 }}>
+            <div className="gv-skeleton" style={{ width: "28px", height: "14px" }} />
+            <div className="gv-skeleton" style={{ width: "120px", height: "14px" }} />
+            <div className="gv-skeleton" style={{ width: "52px", height: "14px" }} />
+            <div className="gv-skeleton" style={{ width: "64px", height: "14px" }} />
+            <div className="gv-skeleton" style={{ width: "68px", height: "14px" }} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function LeaderboardEmptyState({ gameName, onPlay }) {
+  return (
+    <div
+      style={{
+        textAlign: "center",
+        padding: "32px 20px",
+        borderRadius: "16px",
+        background: "rgba(255, 255, 255, 0.03)",
+        border: "1px dashed rgba(56, 189, 248, 0.35)",
+      }}
+    >
+      <div style={{ fontSize: "32px", marginBottom: "8px" }}>🏆</div>
+      <h3 style={{ margin: "0 0 6px" }}>No Champions Here Yet</h3>
+      <p className="small-help" style={{ margin: "0 auto 16px", maxWidth: "420px" }}>
+        {gameName === "All"
+          ? "Play your first match to claim the #1 spot on the global leaderboard!"
+          : `No recorded matches for ${gameName} yet. Win a game to become #1!`}
+      </p>
+      <button className="btn primary" onClick={onPlay}>
+        {gameName === "All" ? "Explore Games →" : `Play ${gameName} →`}
+      </button>
+    </div>
+  );
+}
 
 // ================= 1. TIC TAC TOE (STEP-BY-STEP + FULL VIEW) =================
 
@@ -980,6 +1102,7 @@ export default function App() {
   const [showAccount, setShowAccount] = useState(false);
   const [player, setPlayer] = useState(getSavedUser);
   const [authReady, setAuthReady] = useState(false);
+  const [slowAuth, setSlowAuth] = useState(false);
   const [muted, setMuted] = useState(isSoundMuted);
 
   // Leaderboard state
@@ -1001,6 +1124,12 @@ export default function App() {
   function handleToggleMute() {
     setMuted(toggleSoundMute());
   }
+
+  useEffect(() => {
+    if (authReady) return;
+    const timer = window.setTimeout(() => setSlowAuth(true), 3000);
+    return () => window.clearTimeout(timer);
+  }, [authReady]);
 
   useEffect(() => {
     let active = true;
@@ -1053,10 +1182,10 @@ export default function App() {
 
   useEffect(() => {
     if (!onlineGame || !getToken()) return;
-    const socket = io(
-      (import.meta.env.VITE_API_URL || "http://localhost:5000").replace(/\/$/, ""),
-      { auth: { token: getToken() }, transports: ["websocket", "polling"] }
-    );
+    const socket = io(API_BASE, {
+      auth: { token: getToken() },
+      transports: ["websocket", "polling"],
+    });
     setOnlineSocket(socket);
     setSocketReady(false);
     setRoomMessage("Connecting to GameVerse multiplayer...");
@@ -1208,8 +1337,14 @@ export default function App() {
       <div className="account-backdrop">
         <section className="account-modal account-loading">
           <div className="account-brand">GAME<span>VERSE</span><i /></div>
-          <h2 className="account-heading">Checking your account...</h2>
-          <p className="account-subtitle">Please wait while we securely verify your login.</p>
+          <h2 className="account-heading">
+            {slowAuth ? "Waking up game server..." : "Checking your account..."}
+          </h2>
+          <p className="account-subtitle">
+            {slowAuth
+              ? "Free server is starting up — first load can take 30–40 seconds. Hang tight!"
+              : "Please wait while we securely verify your login."}
+          </p>
         </section>
       </div>
     );
@@ -1217,13 +1352,16 @@ export default function App() {
 
   if (!player) {
     return (
-      <AccountPanel
-        onClose={() => {}}
-        onUserChange={(user) => {
-          setPlayer(user);
-          if (user) setShowAccount(false);
-        }}
-      />
+      <>
+        <ServerWakeBanner />
+        <AccountPanel
+          onClose={() => {}}
+          onUserChange={(user) => {
+            setPlayer(user);
+            if (user) setShowAccount(false);
+          }}
+        />
+      </>
     );
   }
 
@@ -1232,6 +1370,8 @@ export default function App() {
 
   return (
     <div className="app">
+      <ServerWakeBanner />
+
       <nav className="navbar">
         <a className="logo" href="#home">GAME<span>VERSE</span><i /></a>
         <div className="nav-links">
@@ -1256,7 +1396,7 @@ export default function App() {
         <section className="hero pro-hero" id="home">
           <div className="hero-grid-bg" />
           <div className="hero-copy">
-           <span className="badge"><i /> LIVE ARENA · PLAY NOW</span>
+            <span className="badge"><i /> LIVE ARENA · PLAY NOW</span>
             <h1>PLAY SMART.<br /><span>CLIMB THE RANKS.</span></h1>
             <p>
               Six classic games rebuilt for competitive play. Pick your colour, choose your level,
@@ -1355,11 +1495,18 @@ export default function App() {
             </div>
 
             {lbLoading ? (
-              <p className="game-status">Loading leaderboard...</p>
+              <LeaderboardSkeleton />
             ) : leaderboard.length === 0 ? (
-              <p className="small-help" style={{ textAlign: "left" }}>
-                Is game mein abhi koi recorded match nahi hai. Pehla match jeet kar #1 bano!
-              </p>
+              <LeaderboardEmptyState
+                gameName={lbGame}
+                onPlay={() => {
+                  if (lbGame === "All") {
+                    document.getElementById("games")?.scrollIntoView({ behavior: "smooth" });
+                  } else {
+                    startGame(lbGame);
+                  }
+                }}
+              />
             ) : (
               <>
                 <div className="podium-grid">
