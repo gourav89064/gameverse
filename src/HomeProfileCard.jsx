@@ -71,7 +71,7 @@ export default function HomeProfileCard({ player, onOpenProfile, onQuickLaunch }
           </span>
           <h3>{player.username}</h3>
           <small className="home-avatar-tag">
-            {avatarMeta ? `✦ ${avatarMeta.name}` : "✦ GameVerse Player"}
+            {avatarMeta ? `✦ ${avatarMeta.name}` : "✦ TapHub Player"}
           </small>
         </div>
 

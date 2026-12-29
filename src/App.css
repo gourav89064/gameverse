@@ -1528,7 +1528,7 @@ a {
 .account-achievements h3 { width:100%; }
 .account-achievements span { padding:7px 9px; border:1px solid #ffd76a44; border-radius:20px; color:#ffdc85; background:#ffd76a10; font-size:10px; }
 .profile-edit-form { margin:14px 0; padding:14px; border:1px solid #ffffff16; border-radius:12px; }
-/* ===== GAMEVERSE ANIMATION RESTORE ===== */
+/* ===== TAPHUB ANIMATION RESTORE ===== */
 
 .main-header {
   position: sticky;
@@ -2036,7 +2036,7 @@ a {
   }
 }
 /* =================================
-   GAMEVERSE LOGIN ANIMATIONS
+   TAPHUB LOGIN ANIMATIONS
 ================================= */
 
 .account-backdrop {

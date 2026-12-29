@@ -1,0 +1,18 @@
+{
+  "name": "TapHub - Multiplayer Arcade",
+  "short_name": "TapHub",
+  "description": "Six classic games rebuilt for competitive solo and online play.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#080812",
+  "theme_color": "#080812",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/taphub-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

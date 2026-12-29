@@ -206,7 +206,7 @@ export default function AccountPanel({ onClose, onUserChange }) {
           ×
         </button>
         <div className="account-brand">
-          GAME<span>VERSE</span>
+          TAP<span>HUB</span>
           <i />
         </div>
 
@@ -388,8 +388,8 @@ export default function AccountPanel({ onClose, onUserChange }) {
             </h2>
             <p className="account-subtitle">
               {mode === "login"
-                ? "Log in to continue your GameVerse journey."
-                : "Apna avatar choose karo aur GameVerse arena join karo."}
+                ? "Log in to continue your TapHub journey."
+                : "Apna avatar choose karo aur TapHub arena join karo."}
             </p>
 
             <div className="account-switch">

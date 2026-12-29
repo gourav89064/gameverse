@@ -1188,7 +1188,7 @@ export default function App() {
     });
     setOnlineSocket(socket);
     setSocketReady(false);
-    setRoomMessage("Connecting to GameVerse multiplayer...");
+    setRoomMessage("Connecting to TapHub multiplayer...");
 
     socket.on("connect", () => {
       setSocketReady(true);
@@ -1336,7 +1336,7 @@ export default function App() {
     return (
       <div className="account-backdrop">
         <section className="account-modal account-loading">
-          <div className="account-brand">GAME<span>VERSE</span><i /></div>
+          <div className="account-brand">TAP<span>HUB</span><i /></div>
           <h2 className="account-heading">
             {slowAuth ? "Waking up game server..." : "Checking your account..."}
           </h2>
@@ -1373,7 +1373,7 @@ export default function App() {
       <ServerWakeBanner />
 
       <nav className="navbar">
-        <a className="logo" href="#home">GAME<span>VERSE</span><i /></a>
+        <a className="logo" href="#home">TAP<span>HUB</span><i /></a>
         <div className="nav-links">
           <a href="#home">Home</a>
           <a href="#games">Games</a>
@@ -1463,7 +1463,7 @@ export default function App() {
                       setOnlineGame(g.name);
                       setRoomInfo(null);
                       setRoomCodeInput("");
-                      setRoomMessage("Connecting to GameVerse multiplayer...");
+                      setRoomMessage("Connecting to TapHub multiplayer...");
                     }}
                   >
                     🌐 Online
@@ -1572,8 +1572,8 @@ export default function App() {
       </main>
 
       <footer className="footer">
-        <a className="logo" href="#home">GAME<span>VERSE</span></a>
-        <p>© 2026 GameVerse · Full-Stack Multiplayer Gaming Platform.</p>
+        <a className="logo" href="#home">TAP<span>HUB</span></a>
+        <p>© 2026 TapHub · Full-Stack Multiplayer Gaming Platform.</p>
         <span>PLAY SMART. HAVE FUN.</span>
       </footer>
 
