@@ -10,26 +10,52 @@ function ConfettiCanvas() {
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
 
-    let width = (canvas.width = window.innerWidth);
-    let height = (canvas.height = window.innerHeight);
+    let width = window.innerWidth;
+    let height = window.innerHeight;
 
-    const onResize = () => {
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
-    window.addEventListener("resize", onResize);
+    resize();
+    window.addEventListener("resize", resize);
 
-    const pieces = Array.from({ length: 110 }, () => ({
-      x: width * (0.2 + Math.random() * 0.6),
-      y: height * 0.25 + (Math.random() - 0.5) * 120,
-      vx: (Math.random() - 0.5) * 11,
-      vy: -Math.random() * 11 - 4,
-      size: Math.random() * 7 + 5,
-      color: COLORS[Math.floor(Math.random() * COLORS.length)],
-      rotation: Math.random() * Math.PI * 2,
-      vr: (Math.random() - 0.5) * 0.22,
-      life: 1,
-    }));
+    const pieces = [];
+
+    const spawnBurst = (originX, originY, count, spreadX, upMin, upMax) => {
+      for (let i = 0; i < count; i++) {
+        const isSpark = Math.random() < 0.35;
+        pieces.push({
+          x: originX + (Math.random() - 0.5) * 40,
+          y: originY + (Math.random() - 0.5) * 30,
+          vx: (Math.random() - 0.5) * spreadX,
+          vy: -(Math.random() * (upMax - upMin) + upMin),
+          size: isSpark ? Math.random() * 4 + 3 : Math.random() * 7 + 5,
+          color: COLORS[Math.floor(Math.random() * COLORS.length)],
+          rotation: Math.random() * Math.PI * 2,
+          vr: (Math.random() - 0.5) * 0.24,
+          isSpark,
+          life: 1,
+          decay: isSpark ? 0.014 : 0.0085,
+        });
+      }
+    };
+
+    // Wave 1: Left cannon, right cannon, and center burst
+    spawnBurst(width * 0.15, height * 0.55, 35, 14, 9, 16);
+    spawnBurst(width * 0.85, height * 0.55, 35, 14, 9, 16);
+    spawnBurst(width * 0.5, height * 0.3, 45, 13, 5, 12);
+
+    // Wave 2: Quick follow-up burst for arcade finish
+    const wave2Timer = window.setTimeout(() => {
+      spawnBurst(width * 0.5, height * 0.24, 35, 15, 6, 13);
+    }, 320);
 
     let frameId;
     const draw = () => {
@@ -39,19 +65,29 @@ function ConfettiCanvas() {
       for (const p of pieces) {
         p.x += p.vx;
         p.y += p.vy;
-        p.vy += 0.26;
-        p.vx *= 0.99;
+        p.vy += p.isSpark ? 0.18 : 0.25;
+        p.vx *= 0.988;
         p.rotation += p.vr;
-        p.life -= 0.008;
+        p.life -= p.decay;
 
         if (p.life > 0 && p.y < height + 30) {
           alive = true;
           ctx.save();
           ctx.globalAlpha = Math.max(0, p.life);
           ctx.translate(p.x, p.y);
-          ctx.rotate(p.rotation);
           ctx.fillStyle = p.color;
-          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+
+          if (p.isSpark) {
+            ctx.shadowColor = p.color;
+            ctx.shadowBlur = 12;
+            ctx.beginPath();
+            ctx.arc(0, 0, p.size * 0.5, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.rotate(p.rotation);
+            ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.58);
+          }
+
           ctx.restore();
         }
       }
@@ -62,8 +98,9 @@ function ConfettiCanvas() {
     frameId = requestAnimationFrame(draw);
 
     return () => {
+      window.clearTimeout(wave2Timer);
       cancelAnimationFrame(frameId);
-      window.removeEventListener("resize", onResize);
+      window.removeEventListener("resize", resize);
     };
   }, []);
 
@@ -78,6 +115,12 @@ export default function WinCelebration({
   onPrimary,
   onDismiss,
 }) {
+  useEffect(() => {
+    if (!outcome || typeof navigator === "undefined" || !navigator.vibrate) return;
+    if (outcome === "won") navigator.vibrate([40, 30, 70]);
+    else if (outcome === "draw") navigator.vibrate(25);
+  }, [outcome]);
+
   if (!outcome) return null;
 
   const isWin = outcome === "won";
